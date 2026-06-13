@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joita Chakraborty — Experimental Fluid Dynamics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --basalt:#0B0E13;
+    --basalt-2:#121722;
+    --basalt-3:#1A2130;
+    --bone:#E9E5DB;
+    --bone-dim:#B7B5AC;
+    --ash:#7E8593;
+    --strobe:#56D6CF;     /* cold: lab / water / droplet science */
+    --strobe-deep:#2C8E89;
+    --ember:#E0693B;       /* hot: scoria / volcanic / geological */
+    --ember-soft:#F0A07E;
+    --iris:#A7AEF2;        /* microemulsion iridescence, used sparingly */
+    --hairline:rgba(233,229,219,0.14);
+    --hairline-soft:rgba(233,229,219,0.07);
+    --display:"Fraunces",Georgia,serif;
+    --body:"Hanken Grotesk",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+    --maxw:1180px;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    background:var(--basalt);
+    color:var(--bone);
+    font-family:var(--body);
+    font-size:17px;
+    line-height:1.65;
+    font-weight:400;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(820px 620px at 78% 8%, rgba(86,214,207,0.10), transparent 60%),
+      radial-gradient(700px 700px at 6% 96%, rgba(224,105,59,0.08), transparent 62%);
+  }
+  .wrap{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:0 28px}
+
+  a{color:inherit;text-decoration:none}
+  ::selection{background:var(--strobe);color:var(--basalt)}
+  :focus-visible{outline:2px solid var(--strobe);outline-offset:3px;border-radius:2px}
+
+  .mono{font-family:var(--mono);font-weight:500;letter-spacing:0.04em}
+  .eyebrow{
+    font-family:var(--mono);font-size:12px;font-weight:500;
+    letter-spacing:0.22em;text-transform:uppercase;color:var(--strobe);
+  }
+  .eyebrow.hot{color:var(--ember)}
+
+  /* ---------- NAV ---------- */
+  header.nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(10px);
+    background:linear-gradient(to bottom, rgba(11,14,19,0.92), rgba(11,14,19,0.55));
+    border-bottom:1px solid var(--hairline-soft);
+  }
+  .nav-inner{display:flex;align-items:center;justify-content:space-between;height:64px;max-width:var(--maxw);margin:0 auto;padding:0 28px}
+  .brand{font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:0.01em}
+  .brand span{color:var(--strobe)}
+  .nav-links{display:flex;gap:30px}
+  .nav-links a{font-family:var(--mono);font-size:12.5px;letter-spacing:0.06em;color:var(--bone-dim);transition:color .2s}
+  .nav-links a:hover{color:var(--bone)}
+  @media(max-width:720px){.nav-links{display:none}}
+
+  /* ---------- HERO ---------- */
+  .hero{position:relative;padding:clamp(48px,8vw,104px) 0 clamp(40px,6vw,72px)}
+  .hero-grid{display:grid;grid-template-columns:1.05fr 0.95fr;gap:48px;align-items:center}
+  @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:8px}}
+
+  .hero h1{
+    font-family:var(--display);
+    font-weight:600;
+    font-size:clamp(52px,9vw,108px);
+    line-height:0.92;
+    letter-spacing:-0.02em;
+    margin:18px 0 0;
+  }
+  .hero h1 .sur{display:block;color:var(--bone)}
+  .hero h1 .given{color:var(--bone)}
+  .thesis{
+    font-family:var(--display);font-style:italic;font-weight:400;
+    font-size:clamp(22px,3.4vw,32px);
+    color:var(--strobe);
+    margin:22px 0 0;line-height:1.15;
+  }
+  .hero p.lede{
+    margin:22px 0 0;max-width:30em;color:var(--bone-dim);
+    font-size:clamp(16px,1.8vw,18.5px);line-height:1.62;
+  }
+  .hero-cta{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .btn{
+    font-family:var(--mono);font-size:13px;letter-spacing:0.04em;
+    padding:12px 20px;border-radius:2px;transition:all .2s;display:inline-flex;align-items:center;gap:9px;
+  }
+  .btn-primary{background:var(--strobe);color:var(--basalt);font-weight:600}
+  .btn-primary:hover{background:var(--bone);transform:translateY(-1px)}
+  .btn-ghost{border:1px solid var(--hairline);color:var(--bone)}
+  .btn-ghost:hover{border-color:var(--strobe);color:var(--strobe)}
+
+  /* ---------- SPLASH SVG ---------- */
+  .splash-stage{position:relative;width:100%;aspect-ratio:1/1;max-width:520px;margin-left:auto}
+  @media(max-width:900px){.splash-stage{margin:8px auto 0;max-width:440px}}
+  .splash-stage svg{width:100%;height:100%;overflow:visible}
+  .anno-label{font-family:var(--mono);font-size:11px;letter-spacing:0.03em;fill:var(--bone-dim)}
+  .anno-val{font-family:var(--mono);font-size:11px;letter-spacing:0.03em;fill:var(--strobe)}
+  .anno-line{stroke:var(--hairline);stroke-width:1}
+  .finger{stroke:var(--strobe);stroke-width:1.6;stroke-linecap:round;fill:none}
+  .rim{fill:none;stroke:var(--strobe);stroke-width:1.4}
+  .rim-faint{fill:none;stroke:var(--strobe-deep);stroke-width:1;opacity:0.5}
+  .lamella{fill:url(#lam);opacity:0.9}
+  .sat{fill:var(--strobe)}
+  .sat-glow{fill:var(--strobe);opacity:0.18}
+
+  /* ---------- SECTION SCAFFOLD ---------- */
+  section{position:relative;padding:clamp(64px,9vw,120px) 0}
+  .sec-head{display:flex;align-items:baseline;gap:18px;margin-bottom:14px}
+  .sec-head .idx{font-family:var(--mono);font-size:12px;color:var(--ash);letter-spacing:0.1em}
+  .sec-title{
+    font-family:var(--display);font-weight:500;letter-spacing:-0.015em;
+    font-size:clamp(30px,4.6vw,48px);line-height:1.04;margin-top:10px;
+  }
+  .sec-intro{max-width:42em;color:var(--bone-dim);margin-top:18px;font-size:18px}
+  .rule{height:1px;background:var(--hairline);border:0;margin:0}
+
+  /* ---------- SCALE BRIDGE (signature) ---------- */
+  .bridge{border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);background:linear-gradient(180deg,rgba(18,23,34,0.4),transparent)}
+  .bridge-title{font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(24px,3.6vw,38px);text-align:center;line-height:1.1}
+  .bridge-eq{font-family:var(--mono);color:var(--bone-dim);text-align:center;margin-top:14px;font-size:14px;letter-spacing:0.04em}
+  .bridge-eq b{color:var(--strobe);font-weight:600}
+  .axis{margin:54px 0 8px;position:relative}
+  .axis-line{height:2px;width:100%;background:linear-gradient(90deg,var(--strobe),var(--iris) 50%,var(--ember));border-radius:2px;position:relative}
+  .axis-ticks{display:flex;justify-content:space-between;margin-top:0}
+  .tick{position:relative;width:33.33%;text-align:center}
+  .tick:first-child{text-align:left}
+  .tick:last-child{text-align:right}
+  .tick .dot{width:11px;height:11px;border-radius:50%;background:var(--bone);position:absolute;top:-26px;transform:translateX(-50%)}
+  .tick:first-child .dot{left:5px;background:var(--strobe)}
+  .tick:nth-child(2) .dot{left:50%;background:var(--iris)}
+  .tick:last-child .dot{left:auto;right:5px;transform:translateX(50%);background:var(--ember)}
+  .tick .scale{font-family:var(--mono);font-size:12px;color:var(--bone);letter-spacing:0.06em;margin-top:6px;display:block}
+  .tick .what{font-size:14px;color:var(--ash);margin-top:4px;display:block}
+  @media(max-width:600px){.tick .what{font-size:12px}}
+
+  /* ---------- RESEARCH ---------- */
+  .proj{
+    display:grid;grid-template-columns:auto 1fr auto;gap:30px;align-items:start;
+    padding:38px 0;border-top:1px solid var(--hairline);
+  }
+  .proj:last-of-type{border-bottom:1px solid var(--hairline)}
+  .proj .num{font-family:var(--display);font-size:clamp(34px,5vw,56px);font-weight:500;color:var(--basalt-3);line-height:1;
+    -webkit-text-stroke:1px var(--strobe-deep);}
+  .proj .body h3{font-family:var(--display);font-weight:500;font-size:clamp(21px,2.6vw,27px);line-height:1.12;letter-spacing:-0.01em}
+  .proj .body .sub{font-family:var(--mono);font-size:12px;color:var(--strobe);letter-spacing:0.06em;margin-top:8px;text-transform:uppercase}
+  .proj .body p{color:var(--bone-dim);margin-top:14px;max-width:46em}
+  .proj .tag{font-family:var(--mono);font-size:11px;letter-spacing:0.06em;color:var(--ash);white-space:nowrap;padding-top:10px}
+  .proj .tag.upcoming{color:var(--ember)}
+  @media(max-width:760px){
+    .proj{grid-template-columns:auto 1fr;gap:18px 20px}
+    .proj .tag{grid-column:2;padding-top:0}
+  }
+  .regimes{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .chip{font-family:var(--mono);font-size:11.5px;letter-spacing:0.04em;border:1px solid var(--hairline);border-radius:2px;padding:5px 11px;color:var(--bone-dim)}
+  .chip b{color:var(--strobe);font-weight:600}
+
+  /* ---------- WHY BOX ---------- */
+  .why{
+    margin-top:54px;border:1px solid var(--hairline);border-radius:4px;
+    background:linear-gradient(180deg,rgba(18,23,34,0.55),rgba(11,14,19,0.2));
+    padding:clamp(26px,4vw,40px);
+    display:grid;grid-template-columns:1fr 1fr;gap:32px;
+  }
+  @media(max-width:760px){.why{grid-template-columns:1fr;gap:22px}}
+  .why h4{font-family:var(--display);font-weight:500;font-size:22px;margin-bottom:10px}
+  .why p{color:var(--bone-dim);font-size:15.5px;line-height:1.6}
+  .why .q{font-family:var(--mono);font-size:11.5px;color:var(--strobe);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;display:block}
+
+  /* ---------- VOLCANO ---------- */
+  .volcano{background:linear-gradient(180deg,transparent,rgba(224,105,59,0.05) 40%,transparent)}
+  .volcano .sec-head .idx{color:var(--ember)}
+  .volcano .sec-title{color:var(--bone)}
+  .geo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px}
+  @media(max-width:820px){.geo-grid{grid-template-columns:1fr}}
+  .geo{border:1px solid var(--hairline);border-radius:4px;padding:28px;position:relative;overflow:hidden;background:rgba(18,23,34,0.3)}
+  .geo::before{content:"";position:absolute;inset:0;background:radial-gradient(160px 120px at 100% 0,rgba(224,105,59,0.12),transparent 70%);pointer-events:none}
+  .geo .hx{width:34px;height:34px;margin-bottom:18px}
+  .geo h4{font-family:var(--display);font-weight:500;font-size:21px;margin-bottom:6px}
+  .geo .term{font-family:var(--mono);font-size:11px;color:var(--ember);letter-spacing:0.06em;text-transform:uppercase}
+  .geo p{color:var(--bone-dim);font-size:15px;margin-top:12px;line-height:1.58}
+  .geo-foot{margin-top:30px;font-family:var(--mono);font-size:12.5px;color:var(--ash);letter-spacing:0.03em;border-left:2px solid var(--ember);padding-left:16px;line-height:1.6}
+
+  /* ---------- FIELD GALLERY ---------- */
+  .ph-grid{column-count:3;column-gap:24px;margin-top:48px}
+  @media(max-width:880px){.ph-grid{column-count:2}}
+  @media(max-width:580px){.ph-grid{column-count:1}}
+  .ph{margin:0 0 24px;break-inside:avoid;-webkit-column-break-inside:avoid;display:inline-block;width:100%}
+  .ph-frame{
+    position:relative;border:1px solid var(--hairline);border-radius:4px;
+    overflow:hidden;background:var(--basalt-2);
+  }
+  .ph-frame img{width:100%;height:auto;display:block;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+  .ph:hover .ph-frame img{transform:scale(1.035)}
+  .ph-frame.missing{aspect-ratio:4/3}
+  .ph-frame.missing img{display:none}
+  .ph-frame.missing::after{
+    content:attr(data-note);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    padding:20px;text-align:center;font-family:var(--mono);font-size:11.5px;letter-spacing:0.05em;color:var(--ash);line-height:1.6;
+    background:linear-gradient(135deg,rgba(86,214,207,0.07),rgba(224,105,59,0.07));
+  }
+  .ph-tag{display:flex;align-items:center;gap:10px;margin-top:14px;font-family:var(--mono);font-size:11.5px;letter-spacing:0.04em}
+  .ph-dot{width:9px;height:9px;border-radius:50%;background:var(--iris);flex-shrink:0}
+  .ph-tag .scale{color:var(--bone);font-weight:600;white-space:nowrap}
+  .ph-tag .ttl{color:var(--ash);text-transform:uppercase;letter-spacing:0.08em;font-size:10.5px}
+  .ph figcaption p{color:var(--bone-dim);font-size:14.5px;line-height:1.55;margin-top:8px}
+
+  /* ---------- PUBLICATIONS / CV ---------- */
+  .pub{display:grid;grid-template-columns:120px 1fr;gap:24px;padding:24px 0;border-top:1px solid var(--hairline)}
+  .pub:last-child{border-bottom:1px solid var(--hairline)}
+  .pub .year{font-family:var(--mono);font-size:13px;color:var(--strobe);letter-spacing:0.04em}
+  .pub .meta{color:var(--ash);font-family:var(--mono);font-size:12px;margin-top:8px;letter-spacing:0.03em}
+  .pub h4{font-family:var(--body);font-weight:600;font-size:17.5px;line-height:1.4;color:var(--bone)}
+  .pub .authors{color:var(--bone-dim);font-size:14.5px;margin-top:6px}
+  @media(max-width:600px){.pub{grid-template-columns:1fr;gap:6px}}
+  .placeholder-note{font-family:var(--mono);font-size:12px;color:var(--ember);letter-spacing:0.03em;margin-top:8px;opacity:0.85}
+
+  .edu{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px}
+  @media(max-width:700px){.edu{grid-template-columns:1fr}}
+  .edu-card{border:1px solid var(--hairline);border-radius:4px;padding:26px;background:rgba(18,23,34,0.3)}
+  .edu-card .deg{font-family:var(--display);font-weight:500;font-size:20px}
+  .edu-card .where{font-family:var(--mono);font-size:12px;color:var(--strobe);letter-spacing:0.05em;margin-top:8px}
+  .edu-card p{color:var(--bone-dim);font-size:14.5px;margin-top:12px;line-height:1.55}
+
+  /* ---------- CONTACT ---------- */
+  .contact{border-top:1px solid var(--hairline)}
+  .contact-grid{display:grid;grid-template-columns:0.8fr 1.2fr;gap:48px;align-items:center}
+  @media(max-width:820px){.contact-grid{grid-template-columns:1fr;gap:32px}}
+  .portrait{
+    width:100%;max-width:300px;aspect-ratio:1/1;border-radius:50%;
+    border:1px solid var(--hairline);
+    background:
+      linear-gradient(135deg,rgba(86,214,207,0.08),rgba(224,105,59,0.08)),
+      var(--basalt-2);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:12px;color:var(--ash);text-align:center;letter-spacing:0.05em;padding:20px;
+  }
+  .portrait.filled{padding:0;overflow:hidden;box-shadow:0 0 0 1px var(--hairline),0 0 0 7px rgba(86,214,207,0.06),0 18px 50px -24px rgba(0,0,0,0.8)}
+  .portrait img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+  .contact h2{font-family:var(--display);font-weight:500;font-size:clamp(30px,4.4vw,46px);line-height:1.05;letter-spacing:-0.015em}
+  .contact p.say{color:var(--bone-dim);margin-top:18px;max-width:34em}
+  .links{display:flex;flex-direction:column;gap:2px;margin-top:28px}
+  .link-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--hairline-soft);transition:padding-left .2s}
+  .link-row:hover{padding-left:8px}
+  .link-row .k{font-family:var(--mono);font-size:11px;color:var(--ash);letter-spacing:0.1em;text-transform:uppercase;width:90px;flex-shrink:0}
+  .link-row .v{font-size:16px;color:var(--bone)}
+  .link-row:hover .v{color:var(--strobe)}
+  .link-row .arrow{margin-left:auto;color:var(--ash);font-family:var(--mono);transition:transform .2s,color .2s}
+  .link-row:hover .arrow{color:var(--strobe);transform:translateX(4px)}
+
+  /* ---------- FOOTER ---------- */
+  footer{border-top:1px solid var(--hairline);padding:36px 0;margin-top:40px}
+  .foot-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .foot-inner .sig{font-family:var(--display);font-style:italic;font-size:16px;color:var(--bone-dim)}
+  .foot-inner .meta{font-family:var(--mono);font-size:11px;color:var(--ash);letter-spacing:0.06em}
+
+  /* ---------- VIDEO REEL ---------- */
+  .reel-grid{display:grid;grid-template-columns:1fr 0.72fr;gap:48px;align-items:center}
+  @media(max-width:860px){.reel-grid{grid-template-columns:1fr;gap:28px}}
+  .reel-meta{display:flex;flex-direction:column;gap:7px;margin-top:26px;font-family:var(--mono);font-size:12px;color:var(--ash);letter-spacing:0.04em}
+  .reel-meta span{padding-left:16px;position:relative}
+  .reel-meta span::before{content:"";position:absolute;left:0;top:8px;width:6px;height:6px;border-radius:50%;background:var(--strobe)}
+  .reel-video{margin:0;position:relative}
+  .reel-video video{width:100%;max-height:80vh;border-radius:4px;border:1px solid var(--hairline);background:#000;display:block;box-shadow:0 0 0 1px rgba(86,214,207,0.06),0 30px 80px -30px rgba(0,0,0,0.85)}
+  .reel-video figcaption{margin-top:13px;font-family:var(--mono);font-size:11.5px;color:var(--ash);letter-spacing:0.04em;text-align:center}
+
+  /* ---------- DECORATED PLATE (vintage scientific specimen) ---------- */
+  .plate-mount{display:flex;flex-direction:column;align-items:center}
+  .plate-tag{font-family:var(--mono);font-size:12px;letter-spacing:0.22em;text-transform:uppercase;color:var(--strobe);margin-bottom:22px}
+  .plate{
+    --ink:#1c1a17; --paper:#f3eee1; --paper-edge:#e7dfca; --rule:#3a352c;
+    width:100%;max-width:980px;background:
+      radial-gradient(120% 130% at 50% 0%, #f7f2e6, var(--paper) 55%, var(--paper-edge) 100%);
+    color:var(--ink);
+    padding:clamp(26px,4vw,46px) clamp(26px,4.5vw,52px) clamp(22px,3.4vw,38px);
+    position:relative;border-radius:3px;
+    box-shadow:0 2px 0 rgba(0,0,0,0.4),0 40px 90px -30px rgba(0,0,0,0.85),inset 0 0 0 1px rgba(0,0,0,0.05);
+  }
+  .plate::before{content:"";position:absolute;inset:11px;border:1.5px solid var(--rule);border-radius:2px;pointer-events:none}
+  .plate::after{content:"";position:absolute;inset:15px;border:0.75px solid var(--rule);border-radius:1px;opacity:0.55;pointer-events:none}
+  .plate-corner{position:absolute;width:clamp(34px,5vw,52px);height:clamp(34px,5vw,52px);color:var(--rule);z-index:2}
+  .plate-corner.tl{top:8px;left:8px}
+  .plate-corner.tr{top:8px;right:8px;transform:scaleX(-1)}
+  .plate-corner.bl{bottom:8px;left:8px;transform:scaleY(-1)}
+  .plate-corner.br{bottom:8px;right:8px;transform:scale(-1,-1)}
+  .plate-inner{position:relative;z-index:1}
+  .plate h3{
+    font-family:var(--display);font-weight:600;text-align:center;
+    font-size:clamp(20px,3.1vw,31px);line-height:1.12;letter-spacing:0.01em;
+    text-transform:uppercase;margin-top:6px;
+  }
+  .plate .sub{font-family:var(--display);font-style:italic;font-weight:400;text-align:center;font-size:clamp(14px,2vw,19px);letter-spacing:0.06em;margin-top:6px;text-transform:uppercase}
+  .divider{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px auto;color:var(--rule)}
+  .divider::before,.divider::after{content:"";height:1px;width:min(120px,22vw);background:var(--rule);opacity:0.6}
+  .divider svg{width:14px;height:14px;flex-shrink:0}
+  .plate-fig{margin:10px 0 0;background:#fff;border:1px solid var(--rule);padding:6px;border-radius:1px}
+  .plate-fig img{width:100%;display:block;border-radius:1px;filter:sepia(0.12)}
+  .plate-specs{
+    font-family:var(--display);font-style:italic;font-size:clamp(12px,1.7vw,15px);
+    text-align:center;margin-top:14px;color:#423d33;letter-spacing:0.02em;
+  }
+  .plate-specs b{font-style:normal;font-weight:600}
+  .plate-desc-head{font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:0.18em;font-size:13px;text-align:center;margin-top:6px}
+  .plate-desc{font-family:var(--display);font-weight:400;font-size:clamp(13px,1.7vw,15.5px);line-height:1.55;text-align:justify;color:#34302a;margin-top:10px;max-width:62em;margin-left:auto;margin-right:auto}
+  .plate-desc .tt{font-style:italic}
+  @media(max-width:560px){.plate-desc{text-align:left}}
+
+  /* ---------- REVEAL ANIM ---------- */
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+
+  .draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.5s cubic-bezier(.4,.1,.2,1) forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .pop{opacity:0;animation:pop .5s ease forwards}
+  @keyframes pop{to{opacity:1}}
+  .fade-anno{opacity:0;animation:fadeAnno .6s ease forwards}
+  @keyframes fadeAnno{to{opacity:1}}
+
+  @media(prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+    .reveal{opacity:1;transform:none}
+    .draw{stroke-dashoffset:0}
+    .pop,.fade-anno{opacity:1}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <div class="brand">Joita<span>.</span></div>
+    <nav class="nav-links">
+      <a href="#watch">Watch</a>
+      <a href="#research">Research</a>
+      <a href="#scales">Across Scales</a>
+      <a href="#geology">Volcanoes</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#conferences">Conferences</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-text">
+        <div class="eyebrow">Experimental Fluid Dynamics · IISc Bangalore</div>
+        <h1><span class="given">Joita</span><span class="sur" id="surname">Chakraborty</span></h1>
+        <div class="thesis">The secret life of a splash.</div>
+        <p class="lede">I study how a single droplet decides — in a few milliseconds — whether to coat, bounce, or shatter. The same physics runs from a millimetre of fuel to a kilometre of magma.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#contact">Get in touch <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="#research">See the research</a>
+        </div>
+      </div>
+
+      <div class="splash-stage" aria-label="Annotated plan-view diagram of a splashing droplet crown breaking into fingers">
+        <svg id="splash" viewBox="0 0 520 520" role="img">
+          <defs>
+            <radialGradient id="lam" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#56D6CF" stop-opacity="0.22"/>
+              <stop offset="70%" stop-color="#2C8E89" stop-opacity="0.10"/>
+              <stop offset="100%" stop-color="#2C8E89" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- spreading lamella -->
+          <circle class="lamella" cx="260" cy="260" r="150"/>
+          <!-- faint inner rings -->
+          <circle class="rim-faint" cx="260" cy="260" r="96"/>
+          <circle class="rim-faint" cx="260" cy="260" r="124"/>
+          <!-- main rim -->
+          <circle class="rim" cx="260" cy="260" r="150"/>
+          <!-- fingers + satellites injected by JS -->
+          <g id="fingers"></g>
+          <g id="annotations"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= VIDEO REEL ================= -->
+<section class="reel" id="watch">
+  <div class="wrap">
+    <div class="reel-grid">
+      <div class="reel-text reveal">
+        <div class="eyebrow">High-speed footage</div>
+        <h2 class="sec-title" style="margin-top:14px">The schematic, made real.</h2>
+        <p class="sec-intro">The diagram above is the idea. This is the event — a microemulsion drop caught on impact: spreading into a sheet, then breaking into the rim and fingers the diagram labels. A few milliseconds, slowed until you can watch the decision happen.</p>
+        <div class="reel-meta">
+          <span>water · AOT · n-decane microemulsion</span>
+          <span>plan view, through a 45° mirror</span>
+          <span>high-speed imaging</span>
+        </div>
+      </div>
+      <figure class="reel-video reveal">
+        <video controls muted loop autoplay playsinline preload="metadata">
+          <source src="Microemulsion_Impact.mp4" type="video/mp4">
+          Your browser can’t play this video — <a href="Microemulsion_Impact.mp4">download the clip instead</a>.
+        </video>
+        <figcaption>Microemulsion droplet impact · the moment of breakup</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DECORATED PLATE ================= -->
+<section class="plate-section" id="plate">
+  <div class="wrap">
+    <div class="plate-mount reveal">
+      <div class="plate-tag">Plate I · the full sequence</div>
+      <div class="plate">
+        <svg class="plate-corner tl" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 44 C10 22 22 10 44 10"/><path d="M18 44 C18 28 28 18 44 18" opacity="0.7"/><path d="M44 10 C58 10 64 17 62 28 C60 37 50 37 48 29 C47 24 51 22 54 25"/><path d="M10 44 C10 58 17 64 28 62 C37 60 37 50 29 48 C24 47 22 51 25 54"/></g></svg>
+        <svg class="plate-corner tr" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 44 C10 22 22 10 44 10"/><path d="M18 44 C18 28 28 18 44 18" opacity="0.7"/><path d="M44 10 C58 10 64 17 62 28 C60 37 50 37 48 29 C47 24 51 22 54 25"/><path d="M10 44 C10 58 17 64 28 62 C37 60 37 50 29 48 C24 47 22 51 25 54"/></g></svg>
+        <svg class="plate-corner bl" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 44 C10 22 22 10 44 10"/><path d="M18 44 C18 28 28 18 44 18" opacity="0.7"/><path d="M44 10 C58 10 64 17 62 28 C60 37 50 37 48 29 C47 24 51 22 54 25"/><path d="M10 44 C10 58 17 64 28 62 C37 60 37 50 29 48 C24 47 22 51 25 54"/></g></svg>
+        <svg class="plate-corner br" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 44 C10 22 22 10 44 10"/><path d="M18 44 C18 28 28 18 44 18" opacity="0.7"/><path d="M44 10 C58 10 64 17 62 28 C60 37 50 37 48 29 C47 24 51 22 54 25"/><path d="M10 44 C10 58 17 64 28 62 C37 60 37 50 29 48 C24 47 22 51 25 54"/></g></svg>
+
+        <div class="plate-inner">
+          <h3>Drop Impact of Microemulsion<br>on Glass Substrate</h3>
+          <div class="sub">at Weber Number 680</div>
+          <div class="divider"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z"/></svg></div>
+
+          <figure class="plate-fig">
+            <img src="plate_sequence.png" alt="High-speed plan-view sequence t1 to t6 of a microemulsion drop impacting glass at Weber 680, showing rupture incipience, front propagation, collision, inward bulge, and azimuthal ring breakup">
+          </figure>
+
+          <div class="plate-specs">Recorded at <b>20 000</b> frames per second&nbsp;·&nbsp;exposure <b>1/240 000</b> s&nbsp;·&nbsp;scale bar <b>1 mm</b></div>
+
+          <div class="divider"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z"/></svg></div>
+          <div class="plate-desc-head">Description</div>
+          <p class="plate-desc">Time sequence <span class="tt">(t₁–t₆)</span> of a microemulsion drop upon impact on a glass substrate at Weber number 680. Rupture initiates at two opposite sites as small bulges <span class="tt">(t₁)</span>. The rupture front then propagates along the lamella towards the rim, the bulges connected by thin ligaments <span class="tt">(t₂)</span>, until the opposing fronts collide to set the rim pattern <span class="tt">(t₃)</span>. The rim subsequently draws inward as bulges form along its inner edge <span class="tt">(t₄)</span>, and finally fragments through azimuthal ring breakup, shedding a ring of droplets around its circumference <span class="tt">(t₅–t₆)</span>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SCALE BRIDGE (signature) ================= -->
+<section class="bridge" id="scales">
+  <div class="wrap reveal">
+    <div class="eyebrow" style="text-align:center;display:block">The through-line</div>
+    <div class="bridge-title" style="margin-top:16px">One instability, ten orders of magnitude.</div>
+    <div class="bridge-eq">the rim of a splashing drop and a fragmenting volcanic jet break up by the same wavelength selection&nbsp;&nbsp;·&nbsp;&nbsp; <b>λ ~ d · We<sup>−1/4</sup></b></div>
+
+    <div class="axis">
+      <div class="axis-line"></div>
+      <div class="axis-ticks">
+        <div class="tick"><span class="dot"></span><span class="scale">~ 2 mm</span><span class="what">Microemulsion droplet rim → fingers</span></div>
+        <div class="tick"><span class="dot"></span><span class="scale">~ 1 m</span><span class="what">Liquid sheets &amp; jets</span></div>
+        <div class="tick"><span class="dot"></span><span class="scale">~ 1 km</span><span class="what">Volcanic fragmentation → ash</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESEARCH ================= -->
+<section id="research">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-head"><span class="idx">§ 01—03</span></div>
+      <h2 class="sec-title">Walking a droplet toward the real world</h2>
+      <p class="sec-intro">My doctoral work follows one structured fuel droplet — a water-in-oil microemulsion — from the cleanest possible playground toward the messy conditions a real surface imposes, adding one complication at a time.</p>
+    </div>
+
+    <div class="reveal">
+      <div class="proj">
+        <div class="num">01</div>
+        <div class="body">
+          <h3>Drop impact morphology on a smooth solid substrate</h3>
+          <div class="sub">Cold ground · the baseline</div>
+          <p>How does a nanostructured water-in-oil microemulsion splash when nothing else is going on? Using high-speed plan-view imaging through a 45° mirror, I classify the breakup of the flying sheet's rim by Weber number — and find the finger count scales as N ∝ We<sup>3/4</sup>, the fingerprint of a rim governed by combined Rayleigh–Taylor and Rayleigh–Plateau instability.</p>
+          <div class="regimes">
+            <span class="chip"><b>Finger</b> breakup</span>
+            <span class="chip"><b>Transition</b></span>
+            <span class="chip"><b>Azimuthal ring</b></span>
+          </div>
+        </div>
+        <div class="tag">First study</div>
+      </div>
+
+      <div class="proj">
+        <div class="num">02</div>
+        <div class="body">
+          <h3>Microemulsion drop impact on a heated glass substrate</h3>
+          <div class="sub">Add heat · the drop fights back</div>
+          <p>Now the floor is hot. The water hidden inside the oil — in billions of nanometre-scale pockets — can superheat and flash to steam, blowing the parent drop apart from the inside. This is where purely mechanical breakup meets thermal micro-explosion, and the splash map is redrawn.</p>
+        </div>
+        <div class="tag">In progress</div>
+      </div>
+
+      <div class="proj">
+        <div class="num">03</div>
+        <div class="body">
+          <h3>Impact on acid-etched metal microstructures</h3>
+          <div class="sub">Real surfaces · the next step</div>
+          <p>Lab glass is too kind. Real engine and industrial surfaces are rough metal that conducts heat fast. By acid-etching controlled microstructures into a metal substrate, I'll test how surface texture and rapid conduction reshape the spread-and-shatter story — pushing the experiment toward conditions that actually matter.</p>
+        </div>
+        <div class="tag upcoming">Upcoming</div>
+      </div>
+    </div>
+
+    <!-- WHY MICROEMULSION -->
+    <div class="why reveal">
+      <div>
+        <span class="q">Why microemulsions?</span>
+        <h4>A fuel that shatters itself.</h4>
+        <p>Water-in-oil microemulsions — here, water and n-decane held together by the surfactant AOT — are thermodynamically stable: unlike ordinary emulsions, the water and oil never separate. That stability was the missing piece that sank earlier water-diesel fuels in the 2000s.</p>
+      </div>
+      <div>
+        <span class="q">Why the water?</span>
+        <h4>An emissions trade, paid in physics.</h4>
+        <p>Water carries no chemical energy, so it slightly dilutes the fuel. The pay-off is twofold: superheated water drives micro-explosions that atomise the spray for cleaner combustion, and its heat capacity lowers peak flame temperature — the very thing that creates NOx. A little energy spent to buy a large cut in emissions.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= VOLCANO ================= -->
+<section class="volcano" id="geology">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-head"><span class="idx">Field notes</span></div>
+      <h2 class="sec-title">From the lab bench to the volcano</h2>
+      <p class="sec-intro">A drop pinching off and a volcano flinging ash are the same event — a continuous fluid breaking into discrete pieces — separated by a billion in size. On a trip to Iceland I collected scoria and ash; on Jeju Island I found the identical hexagonal basalt columns. The same physics, at opposite ends of the earth.</p>
+    </div>
+
+    <div class="geo-grid reveal">
+      <div class="geo">
+        <svg class="hx" viewBox="0 0 40 40"><polygon points="20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5" fill="none" stroke="#E0693B" stroke-width="1.6"/></svg>
+        <div class="term">Scoria</div>
+        <h4>Frozen bubbles</h4>
+        <p>As magma rises, dissolved gas comes out of solution like a shaken soda — but the melt is too stiff for the bubbles to escape, so they freeze in place as the holes you see in the rock.</p>
+      </div>
+      <div class="geo">
+        <svg class="hx" viewBox="0 0 40 40"><polygon points="20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5" fill="none" stroke="#E0693B" stroke-width="1.6"/></svg>
+        <div class="term">Ash</div>
+        <h4>The violent pinch-off</h4>
+        <p>When gas pressure wins, the melt is stretched faster than it can flow, crosses from liquid into brittle behaviour, and shatters like glass — the kilometre-scale cousin of a droplet's rim breaking into fingers.</p>
+      </div>
+      <div class="geo">
+        <svg class="hx" viewBox="0 0 40 40"><polygon points="20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5" fill="none" stroke="#E0693B" stroke-width="1.6"/></svg>
+        <div class="term">Columns</div>
+        <h4>Iceland &amp; Jeju</h4>
+        <p>Cooling basalt contracts and cracks into near-perfect hexagons. I stood before these columns on Jeju Island and again in Iceland — geometry written by the same rules in two hemispheres.</p>
+      </div>
+    </div>
+
+    <div class="geo-foot reveal">Samples collected in the field, Iceland · presented in the talk “The Secret Life of a Splash.”</div>
+  </div>
+</section>
+
+<!-- ================= FIELD GALLERY ================= -->
+<section class="gallery" id="gallery">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-head"><span class="idx">Through the lens</span></div>
+      <h2 class="sec-title">Landscapes, read as fluid dynamics.</h2>
+      <p class="sec-intro">Science doesn’t end at the lab door — it is part of why these places are beautiful. Every photograph here is a flow problem standing still. The dot on each frame marks where its physics sits on the same cold-to-hot scale axis as the bridge above, from bubbles frozen in rock to droplets filling the sky.</p>
+    </div>
+
+    <!-- Replace each photos/… file with your own shot; a frame whose file is missing shows a labelled placeholder. Copy a <figure class="ph"> block to add more. data-pos (0→1) sets the dot's position on the cold→hot scale axis. -->
+    <div class="ph-grid reveal">
+      <figure class="ph" data-pos="0.02">
+        <div class="ph-frame" data-note="[ add photos/scoria-closeup.jpg — a close shot of your Iceland scoria ]">
+          <img src="photos/scoria-closeup.jpg" alt="Close-up of vesicular scoria collected in Iceland, showing frozen gas bubbles in the rock" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10⁻³ m</span><span class="ttl">Vesicles in scoria · Iceland</span></div>
+          <p>Gas nucleates into bubbles as rising magma depressurises — and the melt stiffens before they can escape. Foam physics, frozen mid-moment.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.05">
+        <div class="ph-frame" data-note="[ add photos/ash-collection.jpg — collecting volcanic ash &amp; scoria in the field, Iceland ]">
+          <img src="photos/ash-collection.jpg" alt="Holding a bag of volcanic ash and scoria collected in the field in Iceland" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10⁻⁴ m</span><span class="ttl">Collecting ash &amp; scoria · Iceland</span></div>
+          <p>The raw material of the whole through-line, gathered by hand: each grain is a frozen fragment of melt, torn from a jet and quenched mid-flight. The kilometre-scale eruption, reduced to something that fits in a sample bag and travels home to the bench.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.28">
+        <div class="ph-frame" data-note="[ add photos/basalt-columns.jpg — your columnar basalt shot, Iceland or Jeju ]">
+          <img src="photos/basalt-columns.jpg" alt="Hexagonal columnar basalt formation" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10⁰ m</span><span class="ttl">Columnar basalt · Iceland &amp; Jeju</span></div>
+          <p>Cooling lava contracts and cracks; the fracture network organises itself toward hexagons as it eats inward. Pattern formation you can stand on.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.45">
+        <div class="ph-frame" data-note="[ add photos/geyser.jpg — a geyser eruption from geothermal Iceland ]">
+          <img src="photos/geyser.jpg" alt="Geyser erupting in a geothermal field in Iceland" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10¹ m</span><span class="ttl">Geyser · geothermal Iceland</span></div>
+          <p>Water superheated past its boiling point flashes explosively to steam — the landscape-scale sibling of the micro-explosions that blow my drops apart on a heated substrate.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.62">
+        <div class="ph-frame" data-note="[ add photos/glacial-ice.jpg — air bubbles trapped in glacial ice ]">
+          <img src="photos/glacial-ice.jpg" alt="Air bubbles trapped inside dense blue glacial ice" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10⁻³ m</span><span class="ttl">Air trapped in glacial ice · Iceland</span></div>
+          <p>Snow buried under centuries of its own weight squeezes the air between grains into isolated bubbles, frozen in place as the ice compacts. The same captured-bubble story as scoria — gas held in a solid that set before it could escape — written here in ice instead of rock.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.75">
+        <div class="ph-frame" data-note="[ add photos/ash-glacier.jpg — ash-banded glacier ice, Iceland ]">
+          <img src="photos/ash-glacier.jpg" alt="Glacier terminus in Iceland streaked with dark bands of volcanic ash" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10² m</span><span class="ttl">Ash on glacier ice · Iceland</span></div>
+          <p>Every dark band is the fallout of a fragmentation event — melt torn into ash, lofted, settled, and folded into the moving ice. An archive of eruptions, kept in cold storage.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.93">
+        <div class="ph-frame" data-note="[ add photos/volcanic-crater.jpg — crater lake, Iceland ]">
+          <img src="photos/volcanic-crater.jpg" alt="Volcanic crater in Iceland with a round lake at its base at sunset" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10² m</span><span class="ttl">Volcanic crater · Iceland</span></div>
+          <p>The negative space of an eruption: a vent that emptied its reservoir and sagged inward, leaving a bowl for groundwater to refill. Where the jet once rose, a lake now sits.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.85">
+        <div class="ph-frame" data-note="[ add photos/lava-field.jpg — a lava field or flow landscape ]">
+          <img src="photos/lava-field.jpg" alt="Solidified lava field landscape" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">~10³ m</span><span class="ttl">Lava fields</span></div>
+          <p>Molten basalt spreads as a slow, immensely viscous gravity current; the ropes and folds of its crust record the shear of the flow that carried it.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="ph" data-pos="0.5">
+        <div class="ph-frame" data-note="[ add photos/clouds.jpg — any sky you loved; the most everyday physics of all ]">
+          <img src="photos/clouds.jpg" alt="Clouds over a landscape" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ph-tag"><span class="ph-dot"></span><span class="scale">10⁻⁵ → 10³ m</span><span class="ttl">Clouds · the everyday sky</span></div>
+          <p>Everyday beauty with a secret: a cloud is billions of ten-micron droplets, condensed and carried by turbulence — droplet physics filling the whole sky.</p>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="placeholder-note">[ drop your photographs into a /photos folder beside index.html using the filenames above — any frame without its file shows a labelled placeholder until then ]</div>
+  </div>
+</section>
+
+<!-- ================= PUBLICATIONS / CV ================= -->
+<section id="conferences">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="sec-head"><span class="idx">Conferences &amp; talks</span></div>
+      <h2 class="sec-title">Presented &amp; participated</h2>
+      <p class="sec-intro">A background spanning theoretical and experimental fluid dynamics — from the stability of compressible flows to the fragmentation of fuel droplets.</p>
+    </div>
+
+    <!-- Conference contributions. Add more entries by copying a .pub block. -->
+    <div class="reveal">
+      <div class="pub">
+        <div class="year">2025</div>
+        <div>
+          <h4>Impact dynamics of microemulsion droplets on a heated substrate</h4>
+          <div class="authors">Poster · J. Chakraborty, S. Basu</div>
+          <div class="meta">Droplets 2025 · Liège, Belgium</div>
+        </div>
+      </div>
+      <div class="pub">
+        <div class="year">2024</div>
+        <div>
+          <h4>Droplet impact of stable water-in-oil microemulsions on a heated substrate</h4>
+          <div class="authors">Talk · J. Chakraborty, S. Basu</div>
+          <div class="meta">ICTAM 2024 · Int. Congress of Theoretical &amp; Applied Mechanics · Daegu, South Korea</div>
+        </div>
+      </div>
+      <div class="pub">
+        <div class="year">2024</div>
+        <div>
+          <h4>Numerical study of air-film entrapment during droplet impact</h4>
+          <div class="authors">Talk · J. Chakraborty, A. De, S. Basu</div>
+          <div class="meta">ICNMMF-5 · Int. Conf. on Numerical Methods in Multiphase Flows · University of Iceland</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="edu">
+      <div class="edu-card">
+        <div class="deg">M.Tech, Aerodynamics &amp; Flight Mechanics</div>
+        <div class="where">Indian Institute of Space Science &amp; Technology (IIST), Thiruvananthapuram · ISRO · 2019</div>
+        <p>Thesis: <em>Stability Analysis of Compressible Flows</em>, advised by Dr. B. R. Vinoth. Derived the linearized Navier–Stokes stability equations for viscous compressible flow with heat transfer and solved them as generalized eigenvalue problems via Chebyshev spectral collocation, in both temporal and spatial formulations. Validated against published results for supersonic plane Couette flow and laminar wall jets, then extended the wall-jet base flow to arbitrary Mach and Prandtl numbers — adiabatic and isothermal walls — to map how compressibility, Prandtl number, wall heating, and Reynolds number govern the jet's coexisting inner (boundary-layer) and outer (shear-layer) instability modes. Full text available on request.</p>
+        <div class="regimes">
+          <span class="chip"><b>LNSE</b> eigenvalue solver</span>
+          <span class="chip"><b>Chebyshev</b> collocation</span>
+          <span class="chip"><b>Temporal &amp; spatial</b></span>
+          <span class="chip"><b>MATLAB</b></span>
+        </div>
+      </div>
+      <div class="edu-card">
+        <div class="deg">B.Tech, Mechanical Engineering</div>
+        <div class="where">Ajay Kumar Garg Engineering College (AKGEC) · Dr. A.P.J. Abdul Kalam Technical University</div>
+        <p>Foundations in thermodynamics, fluid mechanics, and heat transfer — the groundwork for a move into experimental drop-impact and interfacial physics.</p>
+      </div>
+    </div>
+
+    <div class="hero-cta reveal" style="margin-top:40px">
+      <a class="btn btn-primary" href="#" id="cvlink">Download full CV (PDF) <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONTACT ================= -->
+<section class="contact" id="contact">
+  <div class="wrap">
+    <div class="contact-grid">
+      <div class="reveal">
+        <div class="portrait filled"><img src="photos/portrait.jpg" alt="Portrait of Joita Chakraborty"></div>
+      </div>
+      <div class="reveal">
+        <div class="eyebrow">Open to postdoctoral positions</div>
+        <h2 style="margin-top:16px">Let’s talk fluids, fragmentation, or anything across scales.</h2>
+        <p class="say">I'm seeking postdoctoral opportunities in fluid dynamics, droplet &amp; spray physics, combustion, or interfacial phenomena — in India or abroad. Always glad to hear from collaborators and the curious alike.</p>
+        <div class="links">
+          <a class="link-row" href="mailto:joitachkt@gmail.com"><span class="k">Email</span><span class="v">joitachkt@gmail.com</span><span class="arrow">→</span></a>
+          <a class="link-row" href="https://www.linkedin.com/in/joitachkt/" target="_blank" rel="noopener"><span class="k">LinkedIn</span><span class="v">in/joitachkt</span><span class="arrow">→</span></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div class="sig">The secret life of a splash.</div>
+    <div class="meta">Joita Chakraborty · Experimental Fluid Dynamics · Bangalore</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cx=260, cy=260, R=150;
+  var N=18;                  // number of fingers
+  var fingers=document.getElementById('fingers');
+  var ns='http://www.w3.org/2000/svg';
+
+  function el(t,a){var e=document.createElementNS(ns,t);for(var k in a){e.setAttribute(k,a[k]);}return e;}
+
+  for(var i=0;i<N;i++){
+    var ang=(i/N)*Math.PI*2 - Math.PI/2;
+    var len=26+ (i%3===0?16: (i%2===0?6:0));   // varied finger lengths, like a real rim
+    var x1=cx+Math.cos(ang)*R, y1=cy+Math.sin(ang)*R;
+    var x2=cx+Math.cos(ang)*(R+len), y2=cy+Math.sin(ang)*(R+len);
+    var line=el('line',{x1:x1,y1:y1,x2:x2,y2:y2,class:'finger'});
+    if(!reduce){line.style.setProperty('--len',len+2);line.classList.add('draw');line.style.animationDelay=(0.5+i*0.04)+'s';}
+    fingers.appendChild(line);
+
+    // satellite droplet pinching off some fingers
+    if(i%3===0){
+      var sx=cx+Math.cos(ang)*(R+len+10), sy=cy+Math.sin(ang)*(R+len+10);
+      var glow=el('circle',{cx:sx,cy:sy,r:9,class:'sat-glow'});
+      var sat=el('circle',{cx:sx,cy:sy,r:4.2,class:'sat'});
+      if(!reduce){
+        glow.classList.add('pop');sat.classList.add('pop');
+        glow.style.animationDelay=sat.style.animationDelay=(1.0+i*0.04)+'s';
+      }
+      fingers.appendChild(glow);fingers.appendChild(sat);
+    }
+  }
+
+  // ---- annotations (callout lines + mono labels) ----
+  var anno=document.getElementById('annotations');
+  function callout(px,py,tx,ty,label,val,anchor){
+    var g=el('g',{});
+    g.appendChild(el('line',{x1:px,y1:py,x2:tx,y2:ty,class:'anno-line'}));
+    g.appendChild(el('circle',{cx:px,cy:py,r:2.4,fill:'#56D6CF'}));
+    var t1=el('text',{x:tx,y:ty,class:'anno-label','text-anchor':anchor});t1.textContent=label;
+    g.appendChild(t1);
+    if(val){var t2=el('text',{x:tx,y:ty+15,class:'anno-val','text-anchor':anchor});t2.textContent=val;g.appendChild(t2);}
+    if(!reduce){g.classList.add('fade-anno');g.style.animationDelay='1.5s';}
+    anno.appendChild(g);
+  }
+  // rim
+  callout(cx+Math.cos(-0.35)*R, cy+Math.sin(-0.35)*R, 470, 150, 'rim', 'D ∝ √t', 'end');
+  // finger
+  var fa=-Math.PI/2;
+  callout(cx+Math.cos(fa)*(R+38), cy+Math.sin(fa)*(R+38), 300, 40, 'finger', 'N ∝ We³ᐟ⁴', 'start');
+  // satellite
+  var sa=(3/N)*Math.PI*2 - Math.PI/2;
+  callout(cx+Math.cos(sa)*(R+48), cy+Math.sin(sa)*(R+48), 430, 360, 'satellite', 'droplet', 'start');
+  // lamella
+  callout(cx-70, cy+40, 40, 430, 'lamella', 'spreading sheet', 'start');
+  // wavelength λ between two fingers
+  var laA=(6/N)*Math.PI*2 - Math.PI/2, laB=(7/N)*Math.PI*2 - Math.PI/2;
+  var lax=cx+Math.cos((laA+laB)/2)*(R+22), lay=cy+Math.sin((laA+laB)/2)*(R+22);
+  callout(lax,lay, 70, 90, 'λ', 'd·We^(−¼)', 'start');
+
+  // ---- field gallery: scale-axis dot colours + graceful photo placeholders ----
+  var cold=[86,214,207], midc=[167,174,242], hot=[224,105,59];
+  function lerp3(a,b,t){return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+  document.querySelectorAll('.ph').forEach(function(ph){
+    var t=parseFloat(ph.getAttribute('data-pos')||'0.5');
+    var c=t<0.5?lerp3(cold,midc,t*2):lerp3(midc,hot,(t-0.5)*2);
+    var d=ph.querySelector('.ph-dot');
+    if(d){d.style.background='rgb('+c[0]+','+c[1]+','+c[2]+')';}
+    var img=ph.querySelector('.ph-frame img');
+    if(img){
+      var frame=img.parentElement;
+      function miss(){frame.classList.add('missing');}
+      img.addEventListener('error',miss);
+      if(img.complete&&img.naturalWidth===0){miss();}
+    }
+  });
+
+  // ---- scroll reveal ----
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});
+    },{threshold:0.12});
+    document.querySelectorAll('.reveal').forEach(function(n){io.observe(n);});
+  } else {
+    document.querySelectorAll('.reveal').forEach(function(n){n.classList.add('in');});
+  }
+})();
+</script>
+</body>
+</html>
